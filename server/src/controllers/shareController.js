@@ -1,6 +1,211 @@
 import {getSignedFileUrl}from "../utlites/s3Helper.js"
 import {sql} from "../config/db.js"
 import crypto from "crypto"
+import axios from "axios";
+import { ZipArchive } from "archiver";
+
+
+export const downloadSharedFolder = async (req, res) => {
+  let archive;
+
+  try {
+    const { token } = req.params;
+
+    // 1. Validate share link
+    const [shareLink] = await sql`
+      SELECT *
+      FROM share_links
+      WHERE token = ${token}
+    `;
+
+    if (!shareLink) {
+      return res.status(404).json({
+        error: "Share link not found"
+      });
+    }
+
+    if (
+      shareLink.expires_at &&
+      new Date() > new Date(shareLink.expires_at)
+    ) {
+      return res.status(401).json({
+        error: "Share link has expired"
+      });
+    }
+
+    if (shareLink.resource_type !== "folder") {
+      return res.status(400).json({
+        error: "This link is not a folder share link"
+      });
+    }
+
+    if (shareLink.permission !== "download") {
+      return res.status(403).json({
+        error: "This share link does not allow downloads"
+      });
+    }
+
+    // 2. Get folder
+    const [folder] = await sql`
+      SELECT id, name, is_trashed
+      FROM folders
+      WHERE id = ${shareLink.resource_id}
+    `;
+
+    if (!folder || folder.is_trashed) {
+      return res.status(404).json({
+        error: "Folder no longer exists"
+      });
+    }
+
+    // 3. Get all files, including nested folders
+    const files = await sql`
+      WITH RECURSIVE folder_tree AS (
+        SELECT
+          id,
+          name,
+          parent_id,
+          name::text AS folder_path
+        FROM folders
+        WHERE id = ${folder.id}
+          AND is_trashed = false
+
+        UNION ALL
+
+        SELECT
+          child.id,
+          child.name,
+          child.parent_id,
+          parent.folder_path || '/' || child.name
+        FROM folders child
+        INNER JOIN folder_tree parent
+          ON child.parent_id = parent.id
+        WHERE child.is_trashed = false
+      )
+
+      SELECT
+        f.id,
+        f.name,
+        f.s3_key,
+        ft.folder_path
+      FROM files f
+      INNER JOIN folder_tree ft
+        ON f.folder_id = ft.id
+      WHERE f.is_trashed = false
+      ORDER BY ft.folder_path, f.name
+    `;
+
+    if (!files.length) {
+      return res.status(400).json({
+        error: "This folder is empty"
+      });
+    }
+
+    // 4. Update access count
+    await sql`
+      UPDATE share_links
+      SET access_count = access_count + 1
+      WHERE id = ${shareLink.id}
+    `;
+
+    // 5. Prepare ZIP filename
+    const safeFolderName = folder.name.replace(
+      /[<>:"/\\|?*\x00-\x1F]/g,
+      "_"
+    );
+
+    // 6. Set response headers
+    res.setHeader(
+      "Content-Type",
+      "application/zip"
+    );
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${safeFolderName}.zip"`
+    );
+
+    // 7. Create ZIP using Archiver v8 API
+    archive = new ZipArchive({
+      zlib: { level: 5 }
+    });
+
+    // Handle ZIP errors
+    archive.on("error", (error) => {
+      console.error("ZIP Archive Error:", error);
+
+      if (!res.destroyed) {
+        res.destroy(error);
+      }
+    });
+
+    // Handle warnings
+    archive.on("warning", (error) => {
+      console.warn("ZIP Archive Warning:", error);
+    });
+
+    // Handle client disconnect
+    res.on("close", () => {
+      if (!res.writableEnded && archive) {
+        archive.abort();
+      }
+    });
+
+    // 8. Pipe archive to response
+    archive.pipe(res);
+
+    // 9. Add files to ZIP
+    for (const file of files) {
+
+      // Get signed S3 URL
+      const signedUrl = await getSignedFileUrl(file.s3_key);
+
+      // Download file as stream
+      const response = await axios.get(signedUrl, {
+        responseType: "stream",
+        timeout: 120000
+      });
+
+      // Handle individual file stream errors
+      response.data.on("error", (error) => {
+        console.error(
+          `File stream error (${file.name}):`,
+          error
+        );
+
+        archive.destroy(error);
+      });
+
+      // Preserve nested folder structure
+      archive.append(response.data, {
+        name: `${file.folder_path}/${file.name}`
+      });
+    }
+
+    // 10. Finalize ZIP
+    await archive.finalize();
+
+  } catch (error) {
+    console.error(
+      "Download Shared Folder Error:",
+      error
+    );
+
+    if (archive && !archive.destroyed) {
+      archive.destroy(error);
+    }
+
+    if (!res.headersSent && !res.destroyed) {
+      return res.status(500).json({
+        error: error.message || "Unable to download folder"
+      });
+    }
+
+    if (!res.destroyed) {
+      res.destroy(error);
+    }
+  }
+};
 
 
 // Create share link
@@ -221,7 +426,6 @@ export const getUsetShareLink = async (req, res) => {
 };
 // access share link (public api)
 
-// Access share link (public API)
 export const accessShareLink = async (req, res) => {
   try {
     const { token } = req.params;
