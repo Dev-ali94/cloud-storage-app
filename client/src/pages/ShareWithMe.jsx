@@ -76,46 +76,27 @@ const ShareWithMe = () => {
     }
   }
 
-  // Download complete shared folder as ZIP
-  const handleDownloadFolder = async () => {
-    try {
-      setIsDownloading(true)
-
-      const response = await api.get(
-        `/api/share/access/${token}/download`,
-        {
-          responseType: 'blob'
-        }
-      )
-
-      const blob = new Blob([response.data], {
-        type: 'application/zip'
-      })
-
-      const downloadUrl = window.URL.createObjectURL(blob)
-
-      const link = document.createElement('a')
-      link.href = downloadUrl
-      link.download = `${data?.folder?.name || 'folder'}.zip`
-
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-
-      setTimeout(() => {
-        window.URL.revokeObjectURL(downloadUrl)
-      }, 1000)
-
-    } catch (error) {
-      console.error('Folder Download Error:', error)
-      alert('Unable to download folder. Please try again.')
-    } finally {
-      setIsDownloading(false)
-    }
-  }
 
   const sharedFiles = Array.isArray(data?.files) ? data.files : []
+const handleDownloadFolder = () => {
+  try {
+    const downloadUrl = api.getUri({
+      url: `/api/share/access/${token}/download`,
+    });
 
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.style.display = "none";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+  } catch (error) {
+    console.error("Folder Download Error:", error);
+    alert("Unable to download folder. Please try again.");
+  }
+};
   return (
     <div className='min-h-screen bg-[#0A0A0A] text-zinc-100 flex flex-col'>
 
@@ -129,7 +110,7 @@ const ShareWithMe = () => {
 
               <h1 className="text-sm font-logo text-[var(--title-secondary)] font-base uppercase">
                 Cloudee
-              </h1>
+            </h1>
             </div>
           </div>
         </Link>
