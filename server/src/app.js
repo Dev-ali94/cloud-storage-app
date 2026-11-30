@@ -5,7 +5,6 @@ import trashRoute from './routes/trashRoute.js';
 import authRoute from './routes/authRoutes.js';
 import fileRoute from './routes/fileRoutes.js';
 import cookieParser from "cookie-parser"
-import { initDb } from './config/db.js';
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from "cors"
@@ -30,11 +29,8 @@ app.use("/api/files",protect,fileRoute)
 app.use("/api/trash",protect,trashRoute)
 app.use("/api/share",shareRoute)
 
-// my server route with connection of db
-initDb().then(()=>{
-  app.get('/', (req, res) => {
-    res.send('This server is now live and running!');
-  });
+app.get('/', (req, res) => {
+  res.send('Welcome to the File Management System API')
 })
 
 export default app
