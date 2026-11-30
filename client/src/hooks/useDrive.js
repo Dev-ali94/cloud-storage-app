@@ -3,7 +3,6 @@ import { useApp } from "../context/AppContext";
 import api from "../config/api";
 
 
-const isFolderItem = (item) => item?.item_type === "folder" || (!item?.mime_type && item.path !== undefined)
 export function useDrive() {
     const { setIsUploading, isUploading, setUploadProgress, uploadProgress, refreshUser, currentFolderId, fetchDriveContent } = useApp()
     const runAction = async (
@@ -36,10 +35,8 @@ export function useDrive() {
 };
     const uploadFiles = async (fileList, folder_id = null) => {
     if (!fileList?.length) return;
-
     setIsUploading(true);
     setUploadProgress(0);
-
     const totalSize = Array.from(fileList).reduce(
         (acc, file) => acc + (file.size || 0),
         0
@@ -128,17 +125,26 @@ export function useDrive() {
         )
 
     }
-    const removeDriveItem = (item) => {
-        const isFolder = isFolderItem(item)
-        const endPoint = isFolder ? "folders" : "files"
-        const id = item.id || item
-        return runAction(
-            api.delete(`/api/${endPoint}/${id}`),
-            `${isFolder ? "folders" : "files"} are move to trash`, "Error move to trash an item",
-            () => fetchDriveContent()
-        )
+   const isFolderItem = (item) =>
+  item?.item_type?.toLowerCase() === "folder";
 
-    }
+const removeDriveItem = (item) => {
+  const isFolder = isFolderItem(item);
+  const endpoint = isFolder ? "folders" : "files";
+  const id = typeof item === "object" ? item.id : item;
+
+  console.log("Deleting:", {
+    type: item?.item_type,
+    url: `/api/${endpoint}/${id}`,
+  });
+
+  return runAction(
+    api.delete(`/api/${endpoint}/${id}`),
+    `${isFolder ? "Folder" : "File"} moved to trash`,
+    "Error moving item to trash",
+    () => fetchDriveContent()
+  );
+};
     const restoreItem = (item) => {
         const endPoint = isFolderItem(item) ? "folders" : "files"
         const id = item.id || item
@@ -149,14 +155,23 @@ export function useDrive() {
         )
     }
     const permenantDeleteItem = (item) => {
-        const endPoint = isFolderItem(item) ? "folders" : "files"
-        const id = item.id || item
-        return runAction(
-            api.delete(`/api/${endPoint}/${id}/delete`),
-            "item permanent delete ", "Error deleting an item",
-            () => refreshUser()
-        )
-    }
+  const isFolder = isFolderItem(item);
+  const endpoint = isFolder ? "folders" : "files";
+  const id = typeof item === "object" ? item.id : item;
+
+  console.log("Permanent delete:", {
+    item_type: item?.item_type,
+    id,
+    endpoint,
+  });
+
+  return runAction(
+    api.delete(`/api/${endpoint}/${id}/delete`),
+    `${isFolder ? "Folder" : "File"} permanently deleted`,
+    "Error deleting an item",
+    () => refreshUser()
+  );
+};
     return {
         uploadFiles,
         createFolder,

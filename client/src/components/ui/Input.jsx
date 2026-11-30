@@ -14,9 +14,9 @@ export function Input({ label, error, icon: Icon, className = "", type = "text",
                 )}
                 <input
                     type={type}
-                    className={`w-full  bg-zinc-900 border ${
-                        error ? "border-purple-600 focus:ring-purple-600" : "border-zinc-800 focus:border-purple-700 focus:ring-purple-700"
-                    } rounded-xl text-zinc-200 placeholder-zinc-300 text-sm ${
+                    className={`w-full  bg-zinc-800 border ${
+                        error ? "border-purple-600 focus:ring-purple-600" : "border-zinc-700 focus:border-purple-700 focus:ring-purple-700"
+                    } rounded-xl text-zinc-100 placeholder-zinc-200 text-sm ${
                         Icon ? "pl-10" : "pl-3.5"
                     } pr-3.5 py-2.5 transition duration-150 focus:outline-none focus:ring-1 ${className}`}
                     {...props}

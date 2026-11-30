@@ -1,6 +1,6 @@
+import { ChevronRight, HardDrive, Folder, PlusIcon, FolderPlusIcon, HardDriveIcon,Loader2Icon } from "lucide-react";
 import React, { useRef, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { ChevronRight, HardDrive, Folder, PlusIcon, FolderPlusIcon, HardDriveIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dropdown, DropdownItem } from "../ui/Dropdown";
 import CreateFolder from '../folder/CreateFolder'
@@ -19,7 +19,7 @@ const BreadCrumb = () => {
     }
   }
   return (
-    <div className="w-full flex items-center justify-between mb-3">
+    <div className="w-full flex items-center justify-between mb-5">
       <div className="flex min-w-0 items-center gap-1 overflow-x-auto p-1 no-scrollbar">
         {breadcrumb.map((item, index) => {
           const isLast = index === breadcrumb.length - 1;
@@ -44,8 +44,8 @@ const BreadCrumb = () => {
                     px-3 py-2.5 text-sm font-medium
                     transition-all duration-200 ease-out
                     ${isLast
-                    ? "border border-zinc-800 bg-zinc-900 text-zinc-200"
-                    : "border border-transparent text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+                    ? "border border-zinc-800 bg-zinc-900/70 text-zinc-100"
+                    : "border border-transparent text-zinc-200 hover:border-zinc-800 hover:bg-zinc-900/70 hover:text-purple-100"
                   }
                   `}
               >
@@ -53,14 +53,14 @@ const BreadCrumb = () => {
                   <HardDrive
                     className={`size-[23px] shrink-0 transition-colors ${isLast
                         ? "text-purple-600"
-                        : "text-zinc-200 group-hover:text-purple-700"
+                        : "text-purple-600 group-hover:text-purple-600"
                       }`}
                   />
                 ) : (
                   <Folder
                     className={`size-[17px] shrink-0 transition-colors ${isLast
                         ? "fill-purple-600/30 text-purple-600"
-                        : "text-zinc-200 group-hover:text-purple-700"
+                        : "text-zinc-100 group-hover:text-zinc-100"
                       }`}
                   />
                 )}
@@ -76,8 +76,8 @@ const BreadCrumb = () => {
           );
         })}
       </div>
-      {/* New Item Button */}
-      <div>
+     
+      <div className="flex items-center justify-between">
         <input
           ref={fileRef}
           type="file"
@@ -92,13 +92,24 @@ const BreadCrumb = () => {
               type="button"
               disabled={isUploading}
               className="flex items-center justify-center gap-2 px-4 py-2
-                  bg-purple-600 hover:bg-purple-700 text-zinc-100
+                  bg-purple-700 text-zinc-100 hover:bg-purple-800 
                   font-semibold text-sm rounded-lg transition-all
                   disabled:opacity-50 cursor-pointer"
             >
-              <PlusIcon className="size-5" />
-              <span>New Item</span>
-            </button>
+              {isUploading ? (
+                <>
+              <Loader2Icon className="animate-spin text-zinc-100 size-5"/>
+              <span className="text-sm font-semibold text-zinc-100">Uploading....</span>
+              </>
+            ):(
+            <>
+            <PlusIcon className=" text-zinc-100 size-5" />
+            <span className="text-sm font-semibold text-zinc-100">Add Item</span>
+            </>
+            ) }
+              {/* New Item Button */}
+     
+            </button> 
           }
           align="right"
           className="w-40"
@@ -118,6 +129,7 @@ const BreadCrumb = () => {
           </DropdownItem>
         </Dropdown>
       </div>
+     
       <CreateFolder isOpen={isCreateFolderOpen} onClose={() => setIsCreateFolderOpen(false)} />
     </div>
   );

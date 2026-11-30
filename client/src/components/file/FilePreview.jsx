@@ -52,7 +52,7 @@ const FilePreview = ({ file, onClose }) => {
                 <span>Download</span>
               </a>
              )}
-             <button onClick={onClose} className='p-2 rounded-lg text-[var(--title-secondary)] hover:text-white bg-[#0A0A0A]/30 hover:bg-[#0A0A0A]'>
+             <button onClick={onClose} className='p-2 rounded-lg text-zinc-100 hover:text-white bg-zinc-800 hover:bg-zinc-800/70'>
              <XIcon className='size-5'/>
              </button>
           </div>

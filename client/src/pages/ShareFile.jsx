@@ -60,15 +60,16 @@ const ShareFile = () => {
       </div>
       {isLoading ?
         (
-          <div className='py-20 flex justify-center'>
-            <Spinner className='size-lg text-purple-600' />
-          </div>
+          <div className='flex py-45 flex-col items-center justify-center gap-3 text-zinc-100'>
+                      <Spinner size='lg' className='text-purple-600'/>
+                      <span className='text-sm font-semibold'>Loading share links....</span>
+                  </div>
         ) : shares.length === 0 ? (
           <EmptyState title="No share Link Yet" description='Link you generate for sharing file and folder will appear here' icon={UserIcon} />
         ) : (
           <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3'>
             {shares.map((share) => (
-              <div key={share.id} className='bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between'>
+              <div key={share.id} className='bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between'>
                 <div>
                   <div className='flex items-start justify-between gap-2'>
                     <div className='flex items-center min-w-0 gap-2.5 pr-2'>

@@ -96,9 +96,9 @@ const Trash = () => {
         )}
       </div>
       {loading ? (
-        <div className='text-center space-y-3'>
-          <Spinner size='lg' className='text-purple-600' />
-          <p className='text-sm text-zinc-200 font-medium'>Loading Shared Item.....</p>
+        <div className='flex py-45 flex-col items-center justify-center gap-3 text-zinc-100'>
+            <Spinner size='lg' className='text-purple-600'/>
+            <span className='text-sm font-semibold'>Loading trash items....</span>
         </div>
       ) : !hasItem ? (
         <EmptyState title='Trash is empty' description='Items you delete will show up here before being permanently removed' icon={Trash2Icon}/>

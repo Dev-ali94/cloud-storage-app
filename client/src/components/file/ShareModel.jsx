@@ -11,23 +11,61 @@ const ShareModel = ({item,isOpen,onClose}) => {
   const [generatedLink,setGeneratedLink] = useState(null)
   const [sharedLinkId,setShareLinkId] = useState(null)
   
-  const getOrCreateShareLink = useCallback(async (params) => {
-     if(!item) return
-     setisLoading(true)
-     try {
-      const {data} = await api.post("/api/share/create",{resource_type:item.item_type === "folder" ? "folder" : "file",resource_id:item.id,permission:"download"})
-      const link = data.share_link
-      if (link?.token) {
-        const fullUrl = `${window.location.origin}/s/${link.token}`
-        setGeneratedLink(fullUrl)
-        setShareLinkId(link.id)
-      }
-     } catch (error) {
-      toast.error(error.response?.data?.error || "Error generating share link")
-     }finally{
-      setisLoading(false)
-     }
-  },[item])
+  
+const getOrCreateShareLink = useCallback(async () => {
+  if (!item) return;
+
+  setisLoading(true);
+
+  try {
+    console.log("Share item:", item);
+
+    // Detect the resource type using the item's actual properties
+    const resourceType =
+      item.item_type === "folder" ||
+      item.type === "folder" ||
+      item.resource_type === "folder"
+        ? "folder"
+        : "file";
+
+    const resourceId = item.id ?? item.folder_id ?? item.file_id;
+
+    if (!resourceId) {
+      throw new Error("Resource ID is missing");
+    }
+
+    console.log("Sending share request:", {
+      resource_type: resourceType,
+      resource_id: resourceId,
+    });
+
+    const { data } = await api.post("/api/share/create", {
+      resource_type: resourceType,
+      resource_id: resourceId,
+      permission: "download",
+    });
+
+    const link = data.share_link;
+
+    if (link?.token) {
+      setGeneratedLink(
+        `${window.location.origin}/s/${link.token}`
+      );
+      setShareLinkId(link.id);
+    }
+  } catch (error) {
+    console.error("Share link error:", error);
+
+    toast.error(
+      error.response?.data?.error ||
+        error.message ||
+        "Error generating share link"
+    );
+  } finally {
+    setisLoading(false);
+  }
+}, [item]);
+
   useEffect(()=>{
     if (isOpen && item) {
       setCopied(false)
@@ -48,7 +86,7 @@ const ShareModel = ({item,isOpen,onClose}) => {
   const handleDeleteShareLinked = async (params) => {
     if(!sharedLinkId) return
     try {
-      await api.post(`/api/shares/${sharedLinkId}`)
+      await api.delete(`/api/share/${sharedLinkId}`)
       toast.success("Share Link Deleted")
       setGeneratedLink("")
       setShareLinkId(null)
@@ -61,9 +99,9 @@ const ShareModel = ({item,isOpen,onClose}) => {
 
     <Modal isOpen={isOpen} onClose={onClose} title={`Share "${item.name}"`}>
        <div className='space-y-4'>
-        <div className='flex items-center gap-3 rounded-xl p-3 bg-purple-200/30'>
+        <div className='flex items-center gap-3 rounded-xl p-3 bg-purple-600/30'>
            <div>
-          <h2 className='text-xs text-zinc-200 font-medium'>Anyone with this link</h2>
+          <h2 className='text-xs text-zinc-100 font-medium'>Anyone with this link</h2>
           <p className='text-[11px] text-zinc-400'>can view and download {item?.item_type === "folder" ? "folder" : "file"} </p>
         </div>
         </div>
@@ -77,7 +115,7 @@ const ShareModel = ({item,isOpen,onClose}) => {
             <div className='space-y-2'>
               <label className='block text-xs font-medium text-zinc-200'>Shareable Link</label>
               <div className='flex items-center gap-2'>
-                 <Input value={generatedLink} readOnly className="bg-zinc-900 text-xs text-zinc-300 select-all"/>
+                 <Input value={generatedLink} readOnly className="bg-zinc-800 text-xs text-zinc-300 select-all"/>
                  <Button variant='primary' className='shrink-0' onClick={copyToClipboard}>
                   {copied ? (
                     <>
@@ -93,8 +131,8 @@ const ShareModel = ({item,isOpen,onClose}) => {
                  </Button>
               </div>
             </div>
-            <div className='pt-2 border-t border-zinc-800 text-zinc-400 flex items-center justify-end gap-3'>
-              <span>Want to revoke acccess?</span>
+            <div className='pt-2 border-t border-zinc-800 text-zinc-400 flex items-center justify-end gap-2'>
+              <span>Want to revoke acccess ?</span>
               <XIcon onClick={handleDeleteShareLinked} className='size-4 hover:text-red-500 text-zinc-200  cursor-pointer'/>
 
             </div>

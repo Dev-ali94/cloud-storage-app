@@ -1,209 +1,280 @@
 
-import React from "react";
 import {
   HardDrive,
-  Share2Icon,
-  Trash2Icon,
-  CloudUploadIcon,
+  Share2,
+  Trash2,
+  CloudUpload,
+  ChevronRight,
   X,
-  LogOut,
+  Sparkles,
 } from "lucide-react";
+
 import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { formatBytes } from "../assets/assets";
-import { ProgressBar } from "./ui/ProgressBar";
 
-const SideBar = ({ isMobileOpen, setIsMobileOpen }) => {
+const SideBar = ({ isOpen, setIsOpen }) => {
   const { user } = useApp();
   const location = useLocation();
 
-  const storageUsed = Math.max(
-    0,
-    Number(user?.storage_used ?? 0)
-  );
-
-  const storageLimit = Math.max(
-    0,
-    Number(user?.storage_limit ?? 0)
-  );
+  const storageUsed = Math.max(0, Number(user?.storage_used ?? 0));
+  const storageLimit = Math.max(0, Number(user?.storage_limit ?? 0));
 
   const usedPercentage =
     storageLimit > 0
       ? Math.min(100, Math.round((storageUsed / storageLimit) * 100))
       : 0;
 
-  const menuItems = [
-    { name: "My Drives", icon: HardDrive, path: "/drive" },
-    { name: "Shared Files", icon: Share2Icon, path: "/shared" },
-    { name: "Trash", icon: Trash2Icon, path: "/trash" },
-  ];
-
-  const closeMobileSidebar = () => {
-    setIsMobileOpen?.(false);
-  };
-
   const getProgressColor = () => {
     if (usedPercentage >= 90) return "bg-red-500";
     if (usedPercentage >= 75) return "bg-orange-500";
-    return "bg-purple-500";
+    return "bg-purple-600";
   };
+
+  const menuItems = [
+    {
+      name: "My Drive",
+      description: "Your personal files",
+      icon: HardDrive,
+      path: "/",
+    },
+    {
+      name: "Shared Files",
+      description: "Files shared with you",
+      icon: Share2,
+      path: "/shared",
+    },
+    {
+      name: "Trash",
+      description: "Deleted files",
+      icon: Trash2,
+      path: "/trash",
+    },
+  ];
+
+  const isItemActive = (path) => {
+    if (path === "/") return location.pathname === "/";
+
+    return (
+      location.pathname === path ||
+      location.pathname.startsWith(`${path}/`)
+    );
+  };
+
+  const handleNavigation = () => setIsOpen(false);
 
   return (
     <>
-      {/* Mobile overlay */}
+      {/* Mobile backdrop */}
       <div
-        onClick={closeMobileSidebar}
-        className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm
-          transition-opacity duration-300 md:hidden
-          ${
-            isMobileOpen
-              ? "visible opacity-100"
-              : "invisible opacity-0 pointer-events-none"
-          }`}
+        onClick={handleNavigation}
+        className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
+          isOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
+        }`}
       />
 
-      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50
-          flex h-dvh w-72 max-w-[85vw] flex-col
-          border-r border-[var(--border-primary)]
-          bg-[#0A0A0A] text-white
+        className={`
+          fixed inset-y-0 left-0 z-50
+          flex w-60 flex-col
+          border-r border-zinc-800
+          bg-[#0A0A0A]
+          shadow-2xl shadow-black/20
           transition-transform duration-300 ease-in-out
-          md:translate-x-0 md:w-64 md:max-w-none
-          ${
-            isMobileOpen
-              ? "translate-x-0"
-              : "-translate-x-full"
-          }`}
+          md:translate-x-0
+          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
       >
-        {/* Header */}
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--border-primary)] px-5">
-          <Link
-            to="/drive"
-            onClick={closeMobileSidebar}
-            className="flex items-center gap-2.5"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/10">
-              <CloudUploadIcon className="h-5 w-5 text-purple-400" />
-            </div>
+        {/* 1. Logo section */}
+        <div className="shrink-0 border-b border-zinc-800 px-4 py-4">
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/"
+              onClick={handleNavigation}
+              className="group flex min-w-0 flex-1 items-center gap-2.5"
+            >
+              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-purple-500/20 bg-purple-600/10 transition-colors group-hover:bg-purple-600/20">
+                <CloudUpload
+                  size={20}
+                  strokeWidth={2}
+                  className="text-purple-500"
+                />
+              </div>
 
-            <h1 className="font-logo text-sm font-semibold uppercase tracking-[0.18em] text-white">
-              Cloudee
-            </h1>
-          </Link>
+              <div className="min-w-0">
+                <h1 className="font-logo text-sm font-bold tracking-[0.14em] text-zinc-100">
+                  CLOUDEE
+                </h1>
 
-          <button
-            type="button"
-            onClick={closeMobileSidebar}
-            aria-label="Close sidebar"
-            className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/10 hover:text-white md:hidden"
-          >
-            <X size={19} />
-          </button>
+                <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                  Your personal cloud
+                </p>
+              </div>
+            </Link>
+
+            {/* Close button: mobile only */}
+            <button
+              type="button"
+              onClick={handleNavigation}
+              aria-label="Close sidebar"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 text-zinc-400 transition-all hover:border-purple-500/30 hover:bg-zinc-900 hover:text-purple-500 md:hidden"
+            >
+              {isOpen ? (
+                <X size={17} />
+              ) : (
+                <ChevronRight size={17} />
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-            Workspace
-          </p>
+        {/* 2. Navigation section */}
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-6">
+          <div className="mb-4 flex items-center justify-between px-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              Workspace
+            </p>
 
-          {menuItems.map((item) => {
-            const Icon = item.icon;
+            <Sparkles size={13} className="text-purple-600" />
+          </div>
 
-            const isActive =
-              location.pathname === item.path ||
-              location.pathname.startsWith(`${item.path}/`);
+          <div className="space-y-2">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = isItemActive(item.path);
 
-            return (
-              <Link
-                to={item.path}
-                key={item.name}
-                onClick={closeMobileSidebar}
-                aria-current={isActive ? "page" : undefined}
-                className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all duration-200
-                  ${
+              return (
+                <Link
+                  key={item.name}
+                  to={item.path}
+                  onClick={handleNavigation}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`group relative flex items-center gap-3 overflow-hidden rounded-xl border px-3 py-3 transition-all duration-200 ${
                     isActive
-                      ? "bg-purple-500/15 text-white"
-                      : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                      ? "border-purple-500/20 bg-purple-600/10 text-zinc-100"
+                      : "border-transparent text-zinc-400 hover:border-zinc-800 hover:bg-zinc-900 hover:text-zinc-100"
                   }`}
-              >
-                {isActive && (
-                  <span className="absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full bg-purple-400" />
-                )}
+                >
+                  {isActive && (
+                    <span className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-r-full bg-purple-600" />
+                  )}
 
-                <Icon
-                  size={19}
-                  strokeWidth={isActive ? 2.2 : 1.8}
-                  className={`shrink-0 transition-colors ${
-                    isActive
-                      ? "text-purple-400"
-                      : "text-zinc-500 group-hover:text-zinc-200"
-                  }`}
-                />
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                      isActive
+                        ? "border-purple-500/20 bg-purple-600/15 text-purple-500"
+                        : "border-zinc-800 bg-zinc-900 text-zinc-500 group-hover:text-purple-500"
+                    }`}
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                  </div>
 
-                <span>{item.name}</span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`text-xs font-semibold ${
+                        isActive ? "text-zinc-100" : "text-zinc-300"
+                      }`}
+                    >
+                      {item.name}
+                    </p>
 
-                {isActive && (
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-purple-400" />
-                )}
-              </Link>
-            );
-          })}
+                    <p className="mt-1 truncate text-[10px] text-zinc-500">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  {isActive && (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-purple-600" />
+                  )}
+                </Link>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Compact storage section pinned to bottom */}
-        <div className="shrink-0 border-t border-[var(--border-primary)]">
-          <div className=" bg-white/[0.025] p-3.5">
-            {/* Storage heading */}
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/10">
-                  <HardDrive size={16} className="text-purple-400" />
-                </div>
+        {/* 3. Storage section */}
+        <div className="shrink-0 border-t border-zinc-800 p-3">
+          <div className="mb-3 px-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              Storage
+            </p>
+          </div>
 
-                <div>
-                  <p className="text-xs font-semibold text-zinc-100">
-                    Storage
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
-                    Your space
-                  </p>
-                </div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3 transition-colors hover:border-zinc-700">
+            <div className="mb-3 flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-500/20 bg-purple-600/10">
+                <HardDrive size={17} className="text-purple-500" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-zinc-100">
+                  Cloud storage
+                </p>
+
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Space utilization
+                </p>
               </div>
 
               <span
-                className={`text-xs font-semibold ${
+                className={`text-xs font-bold ${
                   usedPercentage >= 90
                     ? "text-red-400"
                     : usedPercentage >= 75
-                    ? "text-orange-400"
-                    : "text-purple-400"
+                      ? "text-orange-400"
+                      : "text-purple-500"
                 }`}
               >
                 {usedPercentage}%
               </span>
             </div>
 
-            {/* Slim progress bar */}
-            <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-zinc-800"
+              role="progressbar"
+              aria-label="Storage used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={usedPercentage}
+            >
               <div
-                className={`h-full rounded-full transition-all duration-500 ${getProgressColor()}`}
+                className={`h-full rounded-full transition-all duration-700 ${getProgressColor()}`}
                 style={{ width: `${usedPercentage}%` }}
               />
             </div>
 
-            {/* Storage numbers */}
-            <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-medium text-zinc-200">
-                {formatBytes(storageUsed)} used
-              </span>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold text-zinc-200">
+                  {formatBytes(storageUsed)}
+                </p>
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Used
+                </p>
+              </div>
 
-              <span className="shrink-0 text-[10px] text-zinc-500">
-                of {formatBytes(storageLimit)}
-              </span>
+              <div className="min-w-0 text-right">
+                <p className="truncate text-[11px] font-semibold text-zinc-300">
+                  {formatBytes(storageLimit)}
+                </p>
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Total
+                </p>
+              </div>
             </div>
+
+            {usedPercentage >= 90 && (
+              <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-2.5 py-2 text-[10px] leading-4 text-red-400">
+                Your storage is almost full.
+              </p>
+            )}
           </div>
+
+          <p className="mt-3 text-center text-[9px] tracking-wide text-zinc-600">
+            CLOUDEE · YOUR SPACE, YOUR WAY
+          </p>
         </div>
       </aside>
     </>

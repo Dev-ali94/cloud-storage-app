@@ -9,8 +9,8 @@ const FileGrid = ({onFolderClick,onPreviewFile,onShareItem,onMoveItem,onRenameIt
   
   if (isDriveLoading) {
     return(
-        <div className='py-20 flex flex-col items-center justify-center gap-3 text-[var(--title-primary)]'>
-            <Spinner size='lg' className='text-[var(--text-primary)]'/>
+        <div className='flex py-45 flex-col items-center justify-center gap-3 text-zinc-100'>
+            <Spinner size='lg' className='text-purple-600'/>
             <span className='text-sm font-semibold'>Loading items....</span>
         </div>
     )
@@ -31,10 +31,10 @@ const FileGrid = ({onFolderClick,onPreviewFile,onShareItem,onMoveItem,onRenameIt
                 {folder.map((folder)=>(
                      <FolderCard key={folder.id} folder={folder} 
                      onClick={onFolderClick}
-                     onShare={(item)=> onShareItem({...item,item_tpe:"folder"})}
-                     onRename={(item)=> onRenameItem({...item,item_tpe:"folder"})}
-                     onMove={(item)=> onMoveItem({...item,item_tpe:"folder"})}
-                     onDelete={(item)=> onDeleteItem({...item,item_tpe:"folder"})}
+                     onShare={(item)=> onShareItem({...item,item_type:"folder"})}
+                     onRename={(item)=> onRenameItem({...item,item_type:"folder"})}
+                     onMove={(item)=> onMoveItem({...item,item_type:"folder"})}
+                     onDelete={(item)=> onDeleteItem({...item,item_type:"folder"})}
                      />
                 ))}
             </div>
@@ -47,10 +47,10 @@ const FileGrid = ({onFolderClick,onPreviewFile,onShareItem,onMoveItem,onRenameIt
                 {file.map((file)=>(
                      <FileCard key={file.id} file={file}
                      onPreview={onPreviewFile}
-                     onShare={(item)=> onShareItem({...item,item_tpe:"file"})}
-                     onRename={(item)=> onRenameItem({...item,item_tpe:"file"})}
-                     onMove={(item)=> onMoveItem({...item,item_tpe:"file"})}
-                     onDelete={(item)=> onDeleteItem({...item,item_tpe:"file"})}
+                     onShare={(item)=> onShareItem({...item,item_type:"file"})}
+                     onRename={(item)=> onRenameItem({...item,item_type:"file"})}
+                     onMove={(item)=> onMoveItem({...item,item_type:"file"})}
+                     onDelete={(item)=> onDeleteItem({...item,item_type:"file"})}
                      />
                 ))}
             </div>

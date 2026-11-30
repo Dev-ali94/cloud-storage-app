@@ -2,36 +2,161 @@ import {getSignedFileUrl}from "../utlites/s3Helper.js"
 import {sql} from "../config/db.js"
 import crypto from "crypto"
 
-// create share link
-export const createShareLink = async (req,res) => {
-    try {
-        const resourceType = req.body.resource_type ?? req.body.resourceType
-        const resourceId = req.body.resource_id ?? req.body.resourceId
-        const {permission="download",expires_at,expiresAt} = req.body
-        const targetExpireAt = expires_at ?? expiresAt
-        if (!["file","folder"].includes(resourceType)) {
-            return res.status(401).json({error:"Resource type must be file or folder"})
-        }
-        const [resource] = resourceType === "file" ? await sql `
-        SELECT id FROM files WHERE id = ${resourceId} AND owner_id = ${req.user.id} AND is_trashed = false`
-        : await sql`SELECT id FROM folders WHERE id = ${resourceId} AND owner_id = ${req.user.id} AND is_trashed = false`
-        if (!resource) {
-            return res.status(404).json({error:"resource not found"})
-        }
-        const [existing] = await sql `SELECT * FROM share_links WHERE resource_id = ${resource.id} AND owner_id = ${req.user.id}`
-        if (existing && existing.expires_at && new Date() > new Date(existing.expires_at)) {
-            await sql `DELETE FROM share_links WHERE id = ${existing.id}`
-        }else if(existing){
-                return res.status(200).json({share_link:existing,is_existing:true})
-        }
-        const token = crypto.randomBytes(20).toString("hex")
-        const [shareLink] = await sql `INSERT INTO share_links (token,resource_type,resource_id,owner_id,permission,expires_at)
-        VALUES(${token},${resourceType},${resource.id},${req.user.id},${permission},${targetExpireAt ? new Date(targetExpireAt):null})`
-        return res.status(201).json({share_link:shareLink,is_existing:false})
-    } catch (error) {
-        return res.status(500).json({error:error.message || "Internal Server Error From Create Share Link"})
+
+// Create share link
+export const createShareLink = async (req, res) => {
+  try {
+    const resourceType =
+      req.body.resource_type ?? req.body.resourceType;
+
+    const resourceId =
+      req.body.resource_id ?? req.body.resourceId;
+
+    const {
+      permission = "download",
+      expires_at,
+      expiresAt,
+    } = req.body;
+
+    const targetExpireAt = expires_at ?? expiresAt;
+    const ownerId = req.user?.id;
+
+    // Validate request
+    if (!["file", "folder"].includes(resourceType)) {
+      return res.status(400).json({
+        error: "Resource type must be file or folder",
+      });
     }
-}
+
+    if (!resourceId) {
+      return res.status(400).json({
+        error: "Resource ID is required",
+      });
+    }
+
+    if (!ownerId) {
+      return res.status(401).json({
+        error: "User authentication required",
+      });
+    }
+
+    if (!["view", "download"].includes(permission)) {
+      return res.status(400).json({
+        error: "Invalid permission",
+      });
+    }
+
+    if (targetExpireAt) {
+      const expiryDate = new Date(targetExpireAt);
+
+      if (
+        Number.isNaN(expiryDate.getTime()) ||
+        expiryDate.getTime() <= Date.now()
+      ) {
+        return res.status(400).json({
+          error: "Expiration date must be in the future",
+        });
+      }
+    }
+
+    // Find the requested resource
+    let resource;
+
+    if (resourceType === "folder") {
+      [resource] = await sql`
+        SELECT id
+        FROM folders
+        WHERE id = ${resourceId}
+          AND owner_id = ${ownerId}
+          AND is_trashed = false
+      `;
+    } else {
+      [resource] = await sql`
+        SELECT id
+        FROM files
+        WHERE id = ${resourceId}
+          AND owner_id = ${ownerId}
+          AND is_trashed = false
+      `;
+    }
+
+    // Debug if resource is not found
+    if (!resource) {
+      console.error("Share resource not found:", {
+        resourceType,
+        resourceId,
+        ownerId,
+      });
+
+      return res.status(404).json({
+        error: "Resource not found. Check resource ID, ownership, and trash status.",
+      });
+    }
+
+    // Check for an existing link for this resource
+    const [existing] = await sql`
+      SELECT *
+      FROM share_links
+      WHERE resource_id = ${resource.id}
+        AND resource_type = ${resourceType}
+        AND owner_id = ${ownerId}
+      LIMIT 1
+    `;
+
+    if (existing) {
+      const isExpired =
+        existing.expires_at &&
+        new Date(existing.expires_at).getTime() <= Date.now();
+
+      if (isExpired) {
+        await sql`
+          DELETE FROM share_links
+          WHERE id = ${existing.id}
+        `;
+      } else {
+        return res.status(200).json({
+          share_link: existing,
+          is_existing: true,
+        });
+      }
+    }
+
+    // Generate a secure share token
+    const token = crypto.randomBytes(20).toString("hex");
+
+    const [shareLink] = await sql`
+      INSERT INTO share_links (
+        token,
+        resource_type,
+        resource_id,
+        owner_id,
+        permission,
+        expires_at
+      )
+      VALUES (
+        ${token},
+        ${resourceType},
+        ${resource.id},
+        ${ownerId},
+        ${permission},
+        ${targetExpireAt ? new Date(targetExpireAt) : null}
+      )
+      RETURNING *
+    `;
+
+    return res.status(201).json({
+      share_link: shareLink,
+      is_existing: false,
+    });
+  } catch (error) {
+    console.error("Create share link error:", error);
+
+    return res.status(500).json({
+      error: error.message || "Internal server error",
+    });
+  }
+};
+
 // fetch share link
 export const getUsetShareLink = async (req, res) => {
   try {

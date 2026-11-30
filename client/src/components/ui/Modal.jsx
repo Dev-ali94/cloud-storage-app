@@ -15,7 +15,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md" 
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
                     <h3 className="text-base font-medium text-zinc-100">{title}</h3>
-                    <button onClick={onClose} className="p-1 rounded-lg text-zinc-100 hover:text-zinc-300 hover:bg-slate-100 transition">
+                    <button onClick={onClose} className="p-1 rounded-lg text-zinc-100 hover:text-zinc-300 hover:bg-zinc-800 transition">
                         <XIcon className="size-5" />
                     </button>
                 </div>

@@ -10,7 +10,7 @@ const ProtectedRoute = ({children}) => {
         return(
             <div className='min-h-screen flex flex-col items-center justify-center gap-3'>
                 <Spinner size='lg' className='text-purple-600'/>
-                <p className='text-sm text-zinc-200 font-medium'>Drive Loading....</p>
+                <p className='text-sm text-zinc-100 font-medium'>Drive Loading....</p>
             </div>
         )
     }
