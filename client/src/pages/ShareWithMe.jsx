@@ -15,7 +15,6 @@ import { formatBytes, getFileIcon } from '../assets/assets'
 
 const ShareWithMe = () => {
   const { token } = useParams()
-
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -78,25 +77,34 @@ const ShareWithMe = () => {
 
 
   const sharedFiles = Array.isArray(data?.files) ? data.files : []
+  // Download complete shared folder as ZIP
 const handleDownloadFolder = () => {
-  try {
-    const downloadUrl = api.getUri({
-      url: `/api/share/access/${token}/download`,
-    });
+    try {
+        setIsDownloading(true);
 
-    const link = document.createElement("a");
-    link.href = downloadUrl;
-    link.style.display = "none";
+        const baseURL = api.defaults.baseURL || window.location.origin;
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+        const downloadUrl = new URL(
+            `/api/share/access/${encodeURIComponent(token)}/download`,
+            baseURL
+        ).href;
 
-  } catch (error) {
-    console.error("Folder Download Error:", error);
-    alert("Unable to download folder. Please try again.");
-  }
+        const link = document.createElement("a");
+
+        link.href = downloadUrl;
+        link.download = `${data?.folder?.name || "shared-folder"}.zip`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+    } catch (error) {
+        console.error("Folder download error:", error);
+    } finally {
+        setIsDownloading(false);
+    }
 };
+
   return (
     <div className='min-h-screen bg-[#0A0A0A] text-zinc-100 flex flex-col'>
 
@@ -246,22 +254,20 @@ const handleDownloadFolder = () => {
 
                 {/* Download Complete Folder */}
                 {data?.permission === "download" && (
+  <button
+    onClick={handleDownloadFolder}
+    disabled={isDownloading}
+    className="inline-flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl transition shrink-0"
+  >
+    {isDownloading ? (
+      <Spinner size="sm" />
+    ) : (
+      <DownloadIcon className="size-4" />
+    )}
 
-                  <button
-                    onClick={handleDownloadFolder}
-                    disabled={isDownloading}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition shrink-0"
-                  >
-                    {isDownloading ? (
-                      <Spinner size="sm" />
-                    ) : (
-                      <DownloadIcon className="size-4" />
-                    )}
-
-                    {isDownloading ? 'Downloading...' : 'Download Folder'}
-                  </button>
-
-                )}
+    {isDownloading ? 'Downloading...' : 'Download Folder'}
+  </button>
+)}
 
               </div>
 

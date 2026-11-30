@@ -5,208 +5,245 @@ import axios from "axios";
 import { ZipArchive } from "archiver";
 
 
+
 export const downloadSharedFolder = async (req, res) => {
-  let archive;
+    let archive;
 
-  try {
-    const { token } = req.params;
+    try {
+        const { token } = req.params;
 
-    // 1. Validate share link
-    const [shareLink] = await sql`
-      SELECT *
-      FROM share_links
-      WHERE token = ${token}
-    `;
+        console.log(`[ZIP] Download request received: ${token}`);
 
-    if (!shareLink) {
-      return res.status(404).json({
-        error: "Share link not found"
-      });
-    }
+        // 1. Find share link
+        const [shareLink] = await sql`
+            SELECT *
+            FROM share_links
+            WHERE token = ${token}
+        `;
 
-    if (
-      shareLink.expires_at &&
-      new Date() > new Date(shareLink.expires_at)
-    ) {
-      return res.status(401).json({
-        error: "Share link has expired"
-      });
-    }
+        if (!shareLink) {
+            return res.status(404).json({
+                message: "Share link not found"
+            });
+        }
 
-    if (shareLink.resource_type !== "folder") {
-      return res.status(400).json({
-        error: "This link is not a folder share link"
-      });
-    }
+        // 2. Check expiration
+        if (
+            shareLink.expires_at &&
+            new Date(shareLink.expires_at) < new Date()
+        ) {
+            return res.status(410).json({
+                message: "Share link has expired"
+            });
+        }
 
-    if (shareLink.permission !== "download") {
-      return res.status(403).json({
-        error: "This share link does not allow downloads"
-      });
-    }
+        // 3. Check resource type
+        if (shareLink.resource_type !== "folder") {
+            return res.status(400).json({
+                message: "This share link is not for a folder"
+            });
+        }
 
-    // 2. Get folder
-    const [folder] = await sql`
-      SELECT id, name, is_trashed
-      FROM folders
-      WHERE id = ${shareLink.resource_id}
-    `;
+        // 4. Check download permission
+        if (shareLink.permission !== "download") {
+            return res.status(403).json({
+                message: "Download permission is not allowed"
+            });
+        }
 
-    if (!folder || folder.is_trashed) {
-      return res.status(404).json({
-        error: "Folder no longer exists"
-      });
-    }
+        // 5. Get folder
+        const [folder] = await sql`
+            SELECT id, name, is_trashed
+            FROM folders
+            WHERE id = ${shareLink.resource_id}
+        `;
 
-    // 3. Get all files, including nested folders
-    const files = await sql`
-      WITH RECURSIVE folder_tree AS (
-        SELECT
-          id,
-          name,
-          parent_id,
-          name::text AS folder_path
-        FROM folders
-        WHERE id = ${folder.id}
-          AND is_trashed = false
+        if (!folder || folder.is_trashed) {
+            return res.status(404).json({
+                message: "Shared folder not found"
+            });
+        }
 
-        UNION ALL
+        // 6. Get all files from folder and nested folders
+        const files = await sql`
+            WITH RECURSIVE folder_tree AS (
+                SELECT
+                    id,
+                    name,
+                    name::TEXT AS folder_path
+                FROM folders
+                WHERE id = ${folder.id}
+                  AND is_trashed = false
 
-        SELECT
-          child.id,
-          child.name,
-          child.parent_id,
-          parent.folder_path || '/' || child.name
-        FROM folders child
-        INNER JOIN folder_tree parent
-          ON child.parent_id = parent.id
-        WHERE child.is_trashed = false
-      )
+                UNION ALL
 
-      SELECT
-        f.id,
-        f.name,
-        f.s3_key,
-        ft.folder_path
-      FROM files f
-      INNER JOIN folder_tree ft
-        ON f.folder_id = ft.id
-      WHERE f.is_trashed = false
-      ORDER BY ft.folder_path, f.name
-    `;
+                SELECT
+                    child.id,
+                    child.name,
+                    (parent.folder_path || '/' || child.name)::TEXT
+                FROM folders child
+                INNER JOIN folder_tree parent
+                    ON child.parent_id = parent.id
+                WHERE child.is_trashed = false
+            )
 
-    if (!files.length) {
-      return res.status(400).json({
-        error: "This folder is empty"
-      });
-    }
+            SELECT
+                f.id,
+                f.name,
+                f.s3_key,
+                ft.folder_path
+            FROM files f
+            INNER JOIN folder_tree ft
+                ON f.folder_id = ft.id
+            WHERE f.is_trashed = false
+        `;
 
-    // 4. Update access count
-    await sql`
-      UPDATE share_links
-      SET access_count = access_count + 1
-      WHERE id = ${shareLink.id}
-    `;
+        if (!files || files.length === 0) {
+            return res.status(400).json({
+                message: "This folder does not contain any files"
+            });
+        }
 
-    // 5. Prepare ZIP filename
-    const safeFolderName = folder.name.replace(
-      /[<>:"/\\|?*\x00-\x1F]/g,
-      "_"
-    );
+        console.log(`[ZIP] Found ${files.length} files`);
 
-    // 6. Set response headers
-    res.setHeader(
-      "Content-Type",
-      "application/zip"
-    );
+        // 7. Update access count
+        await sql`
+            UPDATE share_links
+            SET access_count = access_count + 1
+            WHERE id = ${shareLink.id}
+        `;
 
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${safeFolderName}.zip"`
-    );
+        // 8. Create safe ZIP filename
+        const safeFolderName = folder.name
+            .replace(/[<>:"/\\|?*]/g, "_")
+            .replace(/\s+/g, "_");
 
-    // 7. Create ZIP using Archiver v8 API
-    archive = new ZipArchive({
-      zlib: { level: 5 }
-    });
+        // 9. Create ZIP archive
+        archive = new ZipArchive({
+            zlib: {
+                level: 5
+            }
+        });
 
-    // Handle ZIP errors
-    archive.on("error", (error) => {
-      console.error("ZIP Archive Error:", error);
+        // 10. Set response headers
+        res.setHeader("Content-Type", "application/zip");
 
-      if (!res.destroyed) {
-        res.destroy(error);
-      }
-    });
-
-    // Handle warnings
-    archive.on("warning", (error) => {
-      console.warn("ZIP Archive Warning:", error);
-    });
-
-    // Handle client disconnect
-    res.on("close", () => {
-      if (!res.writableEnded && archive) {
-        archive.abort();
-      }
-    });
-
-    // 8. Pipe archive to response
-    archive.pipe(res);
-
-    // 9. Add files to ZIP
-    for (const file of files) {
-
-      // Get signed S3 URL
-      const signedUrl = await getSignedFileUrl(file.s3_key);
-
-      // Download file as stream
-      const response = await axios.get(signedUrl, {
-        responseType: "stream",
-        timeout: 120000
-      });
-
-      // Handle individual file stream errors
-      response.data.on("error", (error) => {
-        console.error(
-          `File stream error (${file.name}):`,
-          error
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${safeFolderName}.zip"`
         );
 
-        archive.destroy(error);
-      });
+        res.setHeader("Cache-Control", "no-store");
 
-      // Preserve nested folder structure
-      archive.append(response.data, {
-        name: `${file.folder_path}/${file.name}`
-      });
+        // 11. Handle archive errors
+        archive.on("warning", (error) => {
+            console.warn("[ZIP] Archive warning:", error);
+        });
+
+        archive.on("error", (error) => {
+            console.error("[ZIP] Archive error:", error);
+
+            if (!res.destroyed) {
+                res.destroy(error);
+            }
+        });
+
+        // Handle browser disconnect
+        res.on("close", () => {
+            if (!res.writableEnded && archive && !archive.destroyed) {
+                console.log("[ZIP] Client disconnected");
+                archive.destroy();
+            }
+        });
+
+        // Start ZIP streaming
+        archive.pipe(res);
+
+        // 12. Download files from S3
+        for (const file of files) {
+            if (!file.s3_key) {
+                console.warn(`[ZIP] Missing S3 key: ${file.name}`);
+                continue;
+            }
+
+            if (res.destroyed) {
+                throw new Error("Client disconnected");
+            }
+
+            console.log(`[ZIP] Downloading: ${file.name}`);
+
+            try {
+                const signedUrl = await getSignedFileUrl(file.s3_key);
+
+                const response = await axios.get(signedUrl, {
+                    responseType: "stream",
+                    timeout: 0,
+                    maxContentLength: Infinity,
+                    maxBodyLength: Infinity
+                });
+
+                const fileStream = response.data;
+
+                fileStream.on("error", (error) => {
+                    console.error(
+                        `[ZIP] File stream error (${file.name}):`,
+                        error
+                    );
+
+                    if (archive && !archive.destroyed) {
+                        archive.destroy(error);
+                    }
+                });
+
+                const zipFilePath =
+                    `${file.folder_path}/${file.name}`;
+
+                archive.append(fileStream, {
+                    name: zipFilePath
+                });
+
+                console.log(`[ZIP] Added: ${zipFilePath}`);
+
+            } catch (error) {
+                console.error(
+                    `[ZIP] Failed to download ${file.name}:`,
+                    error.message
+                );
+
+                throw error;
+            }
+        }
+
+        // 13. Finalize ZIP
+        await archive.finalize();
+
+        console.log("[ZIP] Archive finalized successfully");
+
+    } catch (error) {
+        console.error("[ZIP] Download controller error:", error);
+
+        if (archive && !archive.destroyed) {
+            archive.destroy(error);
+        }
+
+        if (!res.headersSent) {
+            return res.status(500).json({
+                message: "Failed to download shared folder",
+                error: error.message
+            });
+        }
+
+        if (!res.destroyed) {
+            res.destroy(error);
+        }
     }
-
-    // 10. Finalize ZIP
-    await archive.finalize();
-
-  } catch (error) {
-    console.error(
-      "Download Shared Folder Error:",
-      error
-    );
-
-    if (archive && !archive.destroyed) {
-      archive.destroy(error);
-    }
-
-    if (!res.headersSent && !res.destroyed) {
-      return res.status(500).json({
-        error: error.message || "Unable to download folder"
-      });
-    }
-
-    if (!res.destroyed) {
-      res.destroy(error);
-    }
-  }
 };
 
+
+
+
+
+ 
 
 // Create share link
 export const createShareLink = async (req, res) => {
