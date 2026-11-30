@@ -322,18 +322,7 @@ const ShareWithMe = () => {
 
                         </div>
 
-                        {/* Download Individual Folder File */}
-                        {data?.permission === "download" && f.url && (
-
-                          <button
-                            onClick={() => handleDownloadFile(f.url, f.name)}
-                            className='inline-flex items-center gap-2 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-lg transition shrink-0'
-                          >
-                            <DownloadIcon className='size-3' />
-                            <span>Download</span>
-                          </button>
-
-                        )}
+                
 
                       </div>
 
