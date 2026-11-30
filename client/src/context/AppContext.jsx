@@ -52,8 +52,8 @@ export const AppProvider = ({ children }) => {
   const login = async (email, password) => {
     return authAction(() => api.post("/api/auth/login", { email, password }), "Welcome Back", "Login Failed")
   }
-  const register = async (email, password, name) => {
-    return authAction(() => api.post("/api/auth/register", { email, password, name }), "Welcome", "Login to register")
+  const register = async (name,email,password) => {
+    return authAction(() => api.post("/api/auth/register", { name,email,password }), "Welcome", "Failed to register")
   }
   const logout = async (email, password) => {
     try {

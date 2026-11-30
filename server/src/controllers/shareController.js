@@ -220,64 +220,129 @@ export const getUsetShareLink = async (req, res) => {
   }
 };
 // access share link (public api)
-export const accessShareLink = async (req,res) => {
-    try {
-        const {token} = req.params 
-        if (!token) {
-            return res.status(404).json({error:"token not found"})
-        }
-         const [shareLink] = await sql `SELECT * FROM share_links WHERE token = ${token}`
-         if (shareLink.expires_at && new Date() > new Date(shareLink.expires_at)) {
-            return res.status(401).json({error:"share link have been expire"})
-         }
-         await sql `UPDATE share_links SET access_count = access_count + 1 WHERE id = ${shareLink.id}`
-         const [owner] = await sql `SELECT id,name,email FROM users WHERE id = ${shareLink.owner_id}`
-         if (shareLink.resource_type === "file") {
-            const [file] = await sql `SELECT * FROM files WHERE id = ${shareLink.resource_id}`
-            if (!file || file.is_trashed) {
-                return res.status(401).json({error:"file no longer exist"})
-            }
-            if (file.folder_id) {
-                const [parentFolder] = await sql `SELECT is_trashed FROM folders WHERE id = ${file.folder_id}`
-                if (!parentFolder|| parentFolder.is_trashed) {
-                return res.status(401).json({error:"file no longer exist"})
-            }
-            }
-            const downloadUrl = await getSignedFileUrl(file.s3_key)
-            return res.status(201).json({
-                resource_type:"file",
-                file,
-                url:downloadUrl,
-                permission:shareLink.permission,
-                owner
-            })
-         }
-         const [folder] = await sql ` SELECT * FROM folders WHERE id = ${shareLink.resource_id}`
-         if (!folder || folder.is_trashed) {
-            return res.status(401).json({error:"folder no longer exist"})
-         }
-         const [subFolders,files] = await Promise.all([
-            sql `SELECT id,name,parent_id,created_at FROM folders WHERE parent_id = ${folder.id} AND is_trashed = false`,
-            sql `SELECT * FROM files WHERE folder_id = ${folder.id} AND is_trashed = false`
-         ])
-         const [filesWithUrl] = await Promise.all(
-            files.map(async (f)=>({
-                ...f,
-                url:await getSignedFileUrl(f.s3_key)
-            }))
-         )
-          return res.status(201).json({
-                resource_type:"folder",
-                folder,
-                subFolders,
-                files:filesWithUrl,
-                permission:shareLink.permission,
-                owner
-            })
-    } catch (error) {
-        return res.status(500).json({error:error.message || "Internal Server Error From Access Share Link"})
+
+// Access share link (public API)
+export const accessShareLink = async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    if (!token) {
+      return res.status(400).json({ error: "Token not found" });
     }
-}
+
+    const [shareLink] = await sql`
+      SELECT * FROM share_links WHERE token = ${token}
+    `;
+
+    if (!shareLink) {
+      return res.status(404).json({ error: "Share link not found" });
+    }
+
+    if (
+      shareLink.expires_at &&
+      new Date() > new Date(shareLink.expires_at)
+    ) {
+      return res.status(401).json({
+        error: "Share link has expired"
+      });
+    }
+
+    const [owner] = await sql`
+      SELECT id, name, email
+      FROM users
+      WHERE id = ${shareLink.owner_id}
+    `;
+
+    if (shareLink.resource_type === "file") {
+      const [file] = await sql`
+        SELECT * FROM files
+        WHERE id = ${shareLink.resource_id}
+      `;
+
+      if (!file || file.is_trashed) {
+        return res.status(404).json({
+          error: "File no longer exists"
+        });
+      }
+
+      if (file.folder_id) {
+        const [parentFolder] = await sql`
+          SELECT is_trashed
+          FROM folders
+          WHERE id = ${file.folder_id}
+        `;
+
+        if (!parentFolder || parentFolder.is_trashed) {
+          return res.status(404).json({
+            error: "File no longer exists"
+          });
+        }
+      }
+
+      const downloadUrl = await getSignedFileUrl(file.s3_key);
+
+      return res.status(200).json({
+        resource_type: "file",
+        file,
+        url: downloadUrl,
+        permission: shareLink.permission,
+        owner
+      });
+    }
+
+    // Folder sharing
+    const [folder] = await sql`
+      SELECT * FROM folders
+      WHERE id = ${shareLink.resource_id}
+    `;
+
+    if (!folder || folder.is_trashed) {
+      return res.status(404).json({
+        error: "Folder no longer exists"
+      });
+    }
+
+    const [subFolders, files] = await Promise.all([
+      sql`
+        SELECT id, name, parent_id, created_at
+        FROM folders
+        WHERE parent_id = ${folder.id}
+        AND is_trashed = false
+      `,
+      sql`
+        SELECT *
+        FROM files
+        WHERE folder_id = ${folder.id}
+        AND is_trashed = false
+      `
+    ]);
+
+    // IMPORTANT: Do not use [filesWithUrl] here
+    const filesWithUrl = await Promise.all(
+      files.map(async (f) => ({
+        ...f,
+        url: await getSignedFileUrl(f.s3_key)
+      }))
+    );
+
+    return res.status(200).json({
+      resource_type: "folder",
+      folder,
+      subFolders,
+      files: filesWithUrl,
+      permission: shareLink.permission,
+      owner
+    });
+
+  } catch (error) {
+    console.error("Access Share Link Error:", error);
+
+    return res.status(500).json({
+      error: error.message || "Internal Server Error"
+    });
+  }
+};
+
 // delete share link
 export const deleteShareLink = async (req,res) => {
     try {

@@ -36,7 +36,7 @@ export const registerUser = async (req,res) => {
         console.log(hashPassword);
         const storageLimit = Number(process.env.MAX_STORAGE_PER_USER)
         const [user] = await sql`INSERT INTO users (name,email,password,storage_limit) 
-        VALUES (${name.trim()},${email.trim()},${hashPassword},${storageLimit})
+        VALUES (${name.trim()},${normalizedEmail},${hashPassword},${storageLimit})
         RETURNING id,name,email,storage_used,storage_limit,created_at,updated_at`
         return sendTokenResponse(res,user.id,201,{user})
     } catch (error) {
